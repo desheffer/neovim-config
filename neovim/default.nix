@@ -36,5 +36,5 @@ in
     (import ./window.nix inputs)
   ];
 
-  config._module.args.pkgs' = lib'.mkPkgs pkgs.system;
+  config._module.args.pkgs' = lib'.mkPkgs pkgs.stdenv.hostPlatform.system;
 }
