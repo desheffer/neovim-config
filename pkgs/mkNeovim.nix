@@ -13,7 +13,7 @@ let
   eval = pkgs.lib.evalModules {
     specialArgs = {
       pkgs = {
-        inherit system;
+        stdenv.hostPlatform.system = system;
       };
     };
 
