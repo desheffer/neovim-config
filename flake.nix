@@ -19,11 +19,7 @@
       flake-utils,
       treefmt-nix,
     }:
-    {
-      # Modules for use in other flakes:
-      homeManagerModules.neovim = import ./modules/home-manager.nix self;
-    }
-    // flake-utils.lib.eachDefaultSystem (
+    flake-utils.lib.eachDefaultSystem (
       system:
       let
         pkgs = nixpkgs.legacyPackages.${system};

@@ -31,15 +31,10 @@ You can use this repository in other flakes by adding it as an input:
 }
 ```
 
-Then, add the following to your Home Manager configuration:
+Then, add the package to your Home Manager configuration:
 
 ```nix
-[
-  neovim-config.homeManagerModules.neovim
-  {
-    programs.neovim-config.enable = true;
-  }
-]
+home.packages = [ neovim-config.packages.${pkgs.stdenv.hostPlatform.system}.default ];
 ```
 
 [nix-installer]: https://github.com/DeterminateSystems/nix-installer
