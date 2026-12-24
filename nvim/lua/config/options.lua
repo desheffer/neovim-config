@@ -91,3 +91,8 @@ vim.opt.showmode = false
 -- Split windows below and to the right.
 vim.opt.splitbelow = true
 vim.opt.splitright = true
+
+-- Listen on a socket named after the Herdr terminal, so that other programs can find this nvim.
+if vim.env.HC_TERMINAL_ID then
+  pcall(vim.fn.serverstart, vim.fn.stdpath("run") .. "/nvim-" .. vim.env.HC_TERMINAL_ID .. ".sock")
+end
