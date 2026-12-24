@@ -1,6 +1,10 @@
-inputs:
-
-{ config, lib, ... }:
+self:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   cfg = config.programs.neovim-config;
@@ -8,14 +12,12 @@ let
 in
 {
   options.programs.neovim-config = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      description = "Whether to enable Neovim.";
-      default = false;
-    };
+    enable = lib.mkEnableOption "Doug's Neovim configuration";
   };
 
-  imports = [ (import ../neovim inputs) ];
-
-  config = lib.mkIf cfg.enable { home.packages = [ config.programs.neovim-config.finalPackage ]; };
+  config = lib.mkIf cfg.enable {
+    # Use this flake's package, so that the plugin versions match the
+    # configuration.
+    home.packages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+  };
 }

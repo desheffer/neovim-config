@@ -6,134 +6,64 @@
 
     flake-utils.url = "github:numtide/flake-utils";
 
-    treefmt-nix.url = "github:numtide/treefmt-nix";
-
-    alpha-nvim = {
-      url = "github:goolord/alpha-nvim";
-      flake = false;
-    };
-    bufferline-nvim = {
-      url = "github:akinsho/bufferline.nvim";
-      flake = false;
-    };
-    conform-nvim = {
-      url = "github:stevearc/conform.nvim";
-      flake = false;
-    };
-    friendly-snippets = {
-      url = "github:rafamadriz/friendly-snippets";
-      flake = false;
-    };
-    gitsigns-nvim = {
-      url = "github:lewis6991/gitsigns.nvim";
-      flake = false;
-    };
-    gruvbox-material = {
-      url = "github:sainnhe/gruvbox-material";
-      flake = false;
-    };
-    hop-nvim = {
-      url = "github:smoka7/hop.nvim";
-      flake = false;
-    };
-    lualine-nvim = {
-      url = "github:nvim-lualine/lualine.nvim";
-      flake = false;
-    };
-    markdown-preview-nvim = {
-      url = "github:iamcco/markdown-preview.nvim";
-      flake = false;
-    };
-    nvim-hlslens = {
-      url = "github:kevinhwang91/nvim-hlslens";
-      flake = false;
-    };
-    nvim-lint = {
-      url = "github:mfussenegger/nvim-lint";
-      flake = false;
-    };
-    nvim-lspconfig = {
-      url = "github:neovim/nvim-lspconfig";
-      flake = false;
-    };
-    nvim-tree-lua = {
-      url = "github:nvim-tree/nvim-tree.lua";
-      flake = false;
-    };
-    nvim-treesitter-context = {
-      url = "github:nvim-treesitter/nvim-treesitter-context";
-      flake = false;
-    };
-    nvim-web-devicons = {
-      url = "github:nvim-tree/nvim-web-devicons";
-      flake = false;
-    };
-    plenary-nvim = {
-      url = "github:nvim-lua/plenary.nvim";
-      flake = false;
-    };
-    telescope-nvim = {
-      url = "github:nvim-telescope/telescope.nvim";
-      flake = false;
-    };
-    telescope-insert-path-nvim = {
-      url = "github:kiyoon/telescope-insert-path.nvim";
-      flake = false;
-    };
-    telescope-ui-select-nvim = {
-      url = "github:nvim-telescope/telescope-ui-select.nvim";
-      flake = false;
-    };
-    trouble-nvim = {
-      url = "github:folke/trouble.nvim";
-      flake = false;
-    };
-    vim-argumentative = {
-      url = "github:PeterRincker/vim-argumentative";
-      flake = false;
-    };
-    vim-asterisk = {
-      url = "github:haya14busa/vim-asterisk";
-      flake = false;
-    };
-    vim-easy-align = {
-      url = "github:junegunn/vim-easy-align";
-      flake = false;
-    };
-    vim-repeat = {
-      url = "github:tpope/vim-repeat";
-      flake = false;
-    };
-    vim-signature = {
-      url = "github:kshenoy/vim-signature";
-      flake = false;
-    };
-    vim-surround = {
-      url = "github:tpope/vim-surround";
-      flake = false;
-    };
-    vim-tmux-navigator = {
-      url = "github:christoomey/vim-tmux-navigator";
-      flake = false;
-    };
-    vim-unimpaired = {
-      url = "github:tpope/vim-unimpaired";
-      flake = false;
-    };
-    which-key-nvim = {
-      url = "github:folke/which-key.nvim";
-      flake = false;
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = inputs: {
-    # Modules for use in other flakes:
-    homeManagerModules.neovim = import ./modules/home-manager.nix inputs;
+  outputs =
+    {
+      self,
+      nixpkgs,
+      flake-utils,
+      treefmt-nix,
+    }:
+    {
+      # Modules for use in other flakes:
+      homeManagerModules.neovim = import ./modules/home-manager.nix self;
+    }
+    // flake-utils.lib.eachDefaultSystem (
+      system:
+      let
+        pkgs = nixpkgs.legacyPackages.${system};
 
-    # Packages provided by `nix run`:
-    packages = import ./pkgs/packages.nix inputs;
+        neovim = pkgs.callPackage ./package.nix { };
 
-    # Formatter provided by `nix fmt`:
-    formatter = import ./formatter inputs;
-  };
+        treefmtEval = treefmt-nix.lib.evalModule pkgs {
+          projectRootFile = "flake.nix";
+          programs.nixfmt.enable = true;
+          programs.stylua.enable = true;
+        };
+
+      in
+      {
+        # Packages provided by `nix build` and `nix run`:
+        packages = {
+          default = neovim;
+          inherit neovim;
+        };
+
+        # Formatter provided by `nix fmt`:
+        formatter = treefmtEval.config.build.wrapper;
+
+        # Checks run by `nix flake check`:
+        checks = {
+          formatting = treefmtEval.config.build.check self;
+
+          # Neovim exits with 0 after a configuration error, so fail on
+          # output to stderr. Open a file to run the file autocommands, and make
+          # sure that the configuration loaded.
+          startup = pkgs.runCommand "neovim-startup" { } ''
+            export HOME=$TMPDIR
+            ${neovim}/bin/nvim --headless ${./flake.nix} +'lua assert(package.loaded.config)' +qa 2> errors
+            if [ -s errors ]; then
+              cat errors
+              exit 1
+            fi
+            touch $out
+          '';
+        };
+      }
+    );
 }
